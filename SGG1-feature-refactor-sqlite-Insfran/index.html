@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cuentas Claras - Control de gastos</title>
+
+  <!-- Dependencias de SQL.js y Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="db.js" defer></script>
+  <script src="supabase.js" defer></script>
+
+  <style>
+    /* ============================================================
+       VARIABLES DE DISEÑO
+       Tema claro por defecto; body.dark-mode activa el oscuro.
+       Para cambiar la paleta completa, editá solo estos dos bloques.
+       ============================================================ */
+    :root {
+      --bg-body: #e9f0ee;
+      --bg-card: #fbfdfc;
+      --border-card: #cfdcd8;
+      --text-primary: #10292b;
+      --text-secondary: #2f4d4f;
+      --text-muted: #4a6866;
+      --bg-input: #f1f6f5;
+      --border-input: #b7cbc6;
+      --btn-bg: #0f766e;
+      --btn-hover: #0b5c56;
+      --btn-text: #ffffff;
+      --link-color: #0f766e;
+
+      --fuente-titulo: Georgia, "Times New Roman", serif;
+      --fuente-texto: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body.dark-mode {
+      --bg-body: #0b2527;
+      --bg-card: #123639;
+      --border-card: #2f6469;
+      --text-primary: #eef5f3;
+      --text-secondary: #b4cfcb;
+      --text-muted: #86a9a5;
+      --bg-input: #1b4549;
+      --border-input: #2f6469;
+      --btn-bg: #f0b43c;
+      --btn-hover: #ffc75a;
+      --btn-text: #1a2a2b;
+      --link-color: #7fd6c8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--fuente-texto);
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-primary);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .card-container {
+      background-color: var(--bg-card);
+      width: 100%;
+      max-width: 500px;
+      padding: 30px 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border-card);
+      border-top: 4px solid var(--btn-bg);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .theme-toggle-btn {
+      background-color: transparent;
+      color: var(--btn-bg);
+      border: 1.5px solid var(--btn-bg);
+      padding: 9px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      text-align: center;
+    }
+
+    .theme-toggle-btn:hover {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+    }
+
+    h2, h3 {
+      text-align: left;
+      font-family: var(--fuente-titulo);
+      color: var(--text-primary);
+    }
+
+    h2 {
+      font-size: 1.6rem;
+      margin-bottom: 14px;
+    }
+
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-input);
+      color: var(--text-primary);
+      padding: 9px 12px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--btn-bg);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2);
+    }
+
+    body.dark-mode .form-group input:focus,
+    body.dark-mode .form-group select:focus {
+      box-shadow: 0 0 0 3px rgba(240, 180, 60, 0.25);
+    }
+
+    .password-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrapper input {
+      padding-right: 38px;
+    }
+
+    .toggle-password-btn {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .toggle-password-btn:hover {
+      opacity: 1;
+    }
+
+    .btn-primary {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      border: none;
+      padding: 11px;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--btn-hover);
+    }
+
+    .btn-primary:disabled {
+      background-color: var(--border-input);
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    .btn-primary:focus-visible,
+    .btn-secondary:focus-visible,
+    .btn-danger:focus-visible,
+    .theme-toggle-btn:focus-visible,
+    .toggle-password-btn:focus-visible {
+      outline: 3px solid var(--link-color);
+      outline-offset: 2px;
+    }
+
+    .btn-secondary {
+      background-color: #4b6a68;
+      color: #ffffff;
+      border: none;
+      padding: 7px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    .btn-secondary:hover {
+      background-color: #3b5654;
+    }
+
+    .btn-danger {
+      background-color: #c2410c;
+      color: #ffffff;
+      border: none;
+      padding: 7px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+
+    .btn-danger:hover {
+      background-color: #9a3412;
+    }
+
+    .links-footer {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .links-footer a {
+      color: var(--link-color);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .links-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .separator {
+      color: var(--border-input);
+    }
+
+    .message {
+      padding: 9px 12px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      text-align: left;
+    }
+
+    .message.error {
+      background-color: rgba(194, 65, 12, 0.12);
+      color: #c2410c;
+      border: 1px solid #c2410c;
+    }
+
+    .message.success {
+      background-color: rgba(21, 128, 61, 0.12);
+      color: #15803d;
+      border: 1px solid #15803d;
+    }
+
+    body.dark-mode .message.error { color: #ff9f94; border-color: #ff9f94; background-color: rgba(255, 159, 148, 0.14); }
+    body.dark-mode .message.success { color: #7be0a6; border-color: #7be0a6; background-color: rgba(123, 224, 166, 0.14); }
+
+    .req-list {
+      list-style: none;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .req-valid { color: #15803d; }
+    .req-invalid { color: #c2410c; }
+
+    body.dark-mode .req-valid { color: #7be0a6; }
+    body.dark-mode .req-invalid { color: #ff9f94; }
+
+    /* ESTILOS DEL PANEL DE GASTOS */
+    .dashboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-card);
+      padding-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .total-card {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-card);
+      padding: 14px;
+      border-radius: 6px;
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    .total-card h3 {
+      font-size: 0.95rem;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    .total-amount {
+      font-family: var(--fuente-titulo);
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: var(--btn-bg);
+    }
+
+    .panel-respaldo {
+      margin: 15px 0;
+      padding: 14px;
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      background-color: var(--bg-input);
+    }
+
+    .panel-respaldo h3 {
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+
+    .panel-respaldo-botones {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .estado-nube {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .btn-importar {
+      background-color: var(--btn-bg);
+      color: var(--btn-text);
+      padding: 7px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .gasto-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--border-card);
+      border-left: 4px solid var(--btn-bg);
+      border-radius: 4px;
+      margin-bottom: 8px;
+      background-color: var(--bg-input);
+    }
+
+    .gasto-info p {
+      font-size: 0.85rem;
+    }
+
+    .gasto-info small {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+    }
+
+    .gasto-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .monto-ingreso { color: #15803d; }
+    .monto-egreso { color: #c2410c; }
+    body.dark-mode .monto-ingreso { color: #7be0a6; }
+    body.dark-mode .monto-egreso { color: #ff9f94; }
+
+
+
+
+    /* FONDO: SKYLINE DE NUEVA YORK (día / noche según el tema) */
+    .ciudad {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .ciudad-dia, .ciudad-noche {
+      position: absolute;
+      inset: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .ciudad svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .ciudad-noche { opacity: 0; }
+    body.dark-mode .ciudad-dia { opacity: 0; }
+    body.dark-mode .ciudad-noche { opacity: 1; }
+
+    /* Fotos reales (carpeta img/). Si el archivo no existe, se ve el dibujo SVG de abajo. */
+    .ciudad-foto {
+      position: absolute;
+      inset: 0;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+    }
+
+    .foto-dia { background-image: url("img/nyc-dia.jpg"); }
+    .foto-noche { background-image: url("img/nyc-noche.jpg"); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ciudad-dia, .ciudad-noche { transition: none; }
+    }
+
+    /* Modal del comprobante */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(5, 20, 22, 0.75);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background-color: var(--bg-card);
+      padding: 20px;
+      border-radius: 6px;
+      max-width: 400px;
+      width: 90%;
+      position: relative;
+      border: 1px solid var(--border-card);
+    }
+
+    .btn-close {
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      background: transparent;
+      border: none;
+      font-size: 1.5rem;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ciudad" aria-hidden="true">
+    <div class="ciudad-dia"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" focusable="false"><defs><linearGradient id="d_cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fc0e0"/><stop offset="0.65" stop-color="#c9e6f2"/><stop offset="1" stop-color="#f3f9f6"/></linearGradient><pattern id="d_v1" width="72" height="90" patternUnits="userSpaceOnUse"><rect x="7" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.9"/><rect x="31" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.3"/><rect x="55" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.7"/><rect x="7" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.4"/><rect x="31" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.9"/><rect x="55" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.35"/><rect x="7" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.8"/><rect x="31" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.45"/><rect x="55" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.85"/></pattern><pattern id="d_v2" width="72" height="90" patternUnits="userSpaceOnUse"><rect x="7" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.35"/><rect x="31" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.85"/><rect x="55" y="9" width="9" height="13" fill="#eaf5f8" opacity="0.4"/><rect x="7" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.9"/><rect x="31" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.3"/><rect x="55" y="39" width="9" height="13" fill="#eaf5f8" opacity="0.8"/><rect x="7" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.4"/><rect x="31" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.9"/><rect x="55" y="69" width="9" height="13" fill="#eaf5f8" opacity="0.3"/></pattern><radialGradient id="d_sol"><stop offset="0" stop-color="#fffbe0"/><stop offset="0.45" stop-color="#fff3b0" stop-opacity="0.9"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="900" fill="url(#d_cielo)"/><circle cx="250" cy="170" r="150" fill="url(#d_sol)"/><circle cx="250" cy="170" r="42" fill="#fffbe6"/><g fill="#ffffff" opacity="0.85" transform="translate(520 150) scale(1.0)"><ellipse cx="0" cy="0" rx="70" ry="20"/><ellipse cx="-38" cy="-12" rx="38" ry="22"/><ellipse cx="12" cy="-20" rx="44" ry="26"/><ellipse cx="50" cy="-6" rx="34" ry="18"/></g><g fill="#ffffff" opacity="0.85" transform="translate(980 100) scale(1.3)"><ellipse cx="0" cy="0" rx="70" ry="20"/><ellipse cx="-38" cy="-12" rx="38" ry="22"/><ellipse cx="12" cy="-20" rx="44" ry="26"/><ellipse cx="50" cy="-6" rx="34" ry="18"/></g><g fill="#ffffff" opacity="0.85" transform="translate(1350 220) scale(0.9)"><ellipse cx="0" cy="0" rx="70" ry="20"/><ellipse cx="-38" cy="-12" rx="38" ry="22"/><ellipse cx="12" cy="-20" rx="44" ry="26"/><ellipse cx="50" cy="-6" rx="34" ry="18"/></g><g fill="#ffffff" opacity="0.85" transform="translate(120 330) scale(0.8)"><ellipse cx="0" cy="0" rx="70" ry="20"/><ellipse cx="-38" cy="-12" rx="38" ry="22"/><ellipse cx="12" cy="-20" rx="44" ry="26"/><ellipse cx="50" cy="-6" rx="34" ry="18"/></g><g fill="#9dbccb"><rect x="-20" y="587" width="66" height="313"/><rect x="46" y="615" width="67" height="285"/><rect x="59" y="601" width="40" height="15"/><rect x="113" y="682" width="75" height="218"/><rect x="188" y="609" width="70" height="291"/><rect x="258" y="706" width="49" height="194"/><rect x="307" y="707" width="47" height="193"/><rect x="354" y="720" width="78" height="180"/><rect x="432" y="615" width="63" height="285"/><rect x="495" y="690" width="77" height="210"/><rect x="572" y="714" width="71" height="186"/><rect x="643" y="669" width="50" height="231"/><rect x="693" y="647" width="67" height="253"/><rect x="760" y="598" width="50" height="302"/><rect x="810" y="603" width="56" height="297"/><rect x="866" y="613" width="43" height="287"/><rect x="909" y="589" width="64" height="311"/><rect x="973" y="665" width="43" height="235"/><rect x="1016" y="599" width="52" height="301"/><rect x="1068" y="586" width="42" height="314"/><rect x="1110" y="703" width="63" height="197"/><rect x="1123" y="689" width="38" height="15"/><rect x="1173" y="713" width="62" height="187"/><rect x="1235" y="676" width="38" height="224"/><rect x="1273" y="610" width="41" height="290"/><rect x="1314" y="623" width="63" height="277"/><rect x="1377" y="680" width="78" height="220"/><rect x="1455" y="644" width="55" height="256"/><rect x="1510" y="727" width="59" height="173"/><rect x="1522" y="713" width="35" height="15"/><rect x="1569" y="696" width="45" height="204"/><rect x="1614" y="728" width="44" height="172"/></g><rect x="-15" y="595" width="56" height="301" fill="url(#d_v2)" opacity="0.45"/><rect x="51" y="623" width="57" height="273" fill="url(#d_v2)" opacity="0.45"/><rect x="118" y="690" width="65" height="206" fill="url(#d_v2)" opacity="0.45"/><rect x="193" y="617" width="60" height="279" fill="url(#d_v2)" opacity="0.45"/><rect x="263" y="714" width="39" height="182" fill="url(#d_v2)" opacity="0.45"/><rect x="312" y="715" width="37" height="181" fill="url(#d_v2)" opacity="0.45"/><rect x="359" y="728" width="68" height="168" fill="url(#d_v2)" opacity="0.45"/><rect x="437" y="623" width="53" height="273" fill="url(#d_v2)" opacity="0.45"/><rect x="500" y="698" width="67" height="198" fill="url(#d_v2)" opacity="0.45"/><rect x="577" y="722" width="61" height="174" fill="url(#d_v2)" opacity="0.45"/><rect x="648" y="677" width="40" height="219" fill="url(#d_v2)" opacity="0.45"/><rect x="698" y="655" width="57" height="241" fill="url(#d_v2)" opacity="0.45"/><rect x="765" y="606" width="40" height="290" fill="url(#d_v2)" opacity="0.45"/><rect x="815" y="611" width="46" height="285" fill="url(#d_v2)" opacity="0.45"/><rect x="871" y="621" width="33" height="275" fill="url(#d_v2)" opacity="0.45"/><rect x="914" y="597" width="54" height="299" fill="url(#d_v2)" opacity="0.45"/><rect x="978" y="673" width="33" height="223" fill="url(#d_v2)" opacity="0.45"/><rect x="1021" y="607" width="42" height="289" fill="url(#d_v2)" opacity="0.45"/><rect x="1073" y="594" width="32" height="302" fill="url(#d_v2)" opacity="0.45"/><rect x="1115" y="711" width="53" height="185" fill="url(#d_v2)" opacity="0.45"/><rect x="1178" y="721" width="52" height="175" fill="url(#d_v2)" opacity="0.45"/><rect x="1240" y="684" width="28" height="212" fill="url(#d_v2)" opacity="0.45"/><rect x="1278" y="618" width="31" height="278" fill="url(#d_v2)" opacity="0.45"/><rect x="1319" y="631" width="53" height="265" fill="url(#d_v2)" opacity="0.45"/><rect x="1382" y="688" width="68" height="208" fill="url(#d_v2)" opacity="0.45"/><rect x="1460" y="652" width="45" height="244" fill="url(#d_v2)" opacity="0.45"/><rect x="1515" y="735" width="49" height="161" fill="url(#d_v2)" opacity="0.45"/><rect x="1574" y="704" width="35" height="192" fill="url(#d_v2)" opacity="0.45"/><rect x="1619" y="736" width="34" height="160" fill="url(#d_v2)" opacity="0.45"/><g fill="#587d91"><rect x="290" y="640" width="80" height="260"/><polygon points="290,642 370,642 333,430 327,430"/><rect x="328.5" y="350" width="3" height="84"/><rect x="664" y="640" width="72" height="260"/><rect x="670" y="618" width="60" height="30"/><path d="M672 622 A28 38 0 0 1 728 622 Z"/><path d="M679 592 A21 32 0 0 1 721 592 Z"/><path d="M686 566 A14 26 0 0 1 714 566 Z"/><polygon points="697,540 703,540 701,488 699,488"/><rect x="1030.0" y="680" width="120" height="220"/><rect x="1045.0" y="600" width="90" height="80"/><rect x="1058.0" y="540" width="64" height="60"/><rect x="1070.0" y="500" width="40" height="40"/><rect x="1079.0" y="470" width="22" height="30"/><polygon points="1086,470 1094,470 1091.5,392 1088.5,392"/><rect x="1089" y="372" width="2" height="22"/></g><rect x="296" y="650" width="68" height="240" fill="url(#d_v1)" opacity="0.6"/><rect x="670" y="650" width="60" height="240" fill="url(#d_v1)" opacity="0.6"/><rect x="1040" y="690" width="100" height="200" fill="url(#d_v1)" opacity="0.6"/><g fill="#6f93a6"><rect x="-20" y="666" width="103" height="234"/><rect x="1" y="652" width="62" height="15"/><rect x="95" y="676" width="64" height="224"/><rect x="159" y="757" width="98" height="143"/><rect x="385" y="639" width="103" height="261"/><rect x="406" y="625" width="62" height="15"/><rect x="506" y="737" width="53" height="163"/><rect x="788" y="772" width="76" height="128"/><rect x="871" y="628" width="89" height="272"/><rect x="889" y="614" width="53" height="15"/><rect x="1187" y="732" width="71" height="168"/><rect x="1201" y="718" width="43" height="15"/><rect x="1258" y="605" width="67" height="295"/><rect x="1340" y="649" width="92" height="251"/><rect x="1442" y="667" width="108" height="233"/><rect x="1550" y="778" width="78" height="122"/><rect x="1566" y="764" width="47" height="15"/><rect x="114" y="656" width="14" height="14"/><polygon points="113,656 129,656 121,649"/><rect x="115" y="670" width="2" height="6"/><rect x="125" y="670" width="2" height="6"/><rect x="188" y="737" width="14" height="14"/><polygon points="187,737 203,737 195,730"/><rect x="189" y="751" width="2" height="6"/><rect x="199" y="751" width="2" height="6"/><rect x="415" y="619" width="14" height="14"/><polygon points="414,619 430,619 422,612"/><rect x="416" y="633" width="2" height="6"/><rect x="426" y="633" width="2" height="6"/><rect x="810" y="752" width="14" height="14"/><polygon points="809,752 825,752 817,745"/><rect x="811" y="766" width="2" height="6"/><rect x="821" y="766" width="2" height="6"/><rect x="1573" y="758" width="14" height="14"/><polygon points="1572,758 1588,758 1580,751"/><rect x="1574" y="772" width="2" height="6"/><rect x="1584" y="772" width="2" height="6"/></g><rect x="-15" y="674" width="93" height="222" fill="url(#d_v1)" opacity="0.55"/><rect x="100" y="684" width="54" height="212" fill="url(#d_v1)" opacity="0.55"/><rect x="164" y="765" width="88" height="131" fill="url(#d_v1)" opacity="0.55"/><rect x="390" y="647" width="93" height="249" fill="url(#d_v1)" opacity="0.55"/><rect x="511" y="745" width="43" height="151" fill="url(#d_v1)" opacity="0.55"/><rect x="793" y="780" width="66" height="116" fill="url(#d_v1)" opacity="0.55"/><rect x="876" y="636" width="79" height="260" fill="url(#d_v1)" opacity="0.55"/><rect x="1192" y="740" width="61" height="156" fill="url(#d_v1)" opacity="0.55"/><rect x="1263" y="613" width="57" height="283" fill="url(#d_v1)" opacity="0.55"/><rect x="1345" y="657" width="82" height="239" fill="url(#d_v1)" opacity="0.55"/><rect x="1447" y="675" width="98" height="221" fill="url(#d_v1)" opacity="0.55"/><rect x="1555" y="786" width="68" height="110" fill="url(#d_v1)" opacity="0.55"/><rect x="0" y="894" width="1600" height="12" fill="#587d91"/></svg><div class="ciudad-foto foto-dia"></div></div>
+    <div class="ciudad-noche"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" focusable="false"><defs><linearGradient id="n_cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#040a16"/><stop offset="0.6" stop-color="#0d2238"/><stop offset="1" stop-color="#1c4163"/></linearGradient><pattern id="n_v1" width="72" height="90" patternUnits="userSpaceOnUse"><rect x="7" y="9" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="31" y="9" width="9" height="13" fill="#15293b"/><rect x="55" y="9" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="7" y="39" width="9" height="13" fill="#15293b"/><rect x="31" y="39" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="55" y="39" width="9" height="13" fill="#15293b"/><rect x="7" y="69" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="31" y="69" width="9" height="13" fill="#15293b"/><rect x="55" y="69" width="9" height="13" fill="#ffd166" opacity="0.91"/></pattern><pattern id="n_v2" width="72" height="90" patternUnits="userSpaceOnUse"><rect x="7" y="9" width="9" height="13" fill="#15293b"/><rect x="31" y="9" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="55" y="9" width="9" height="13" fill="#15293b"/><rect x="7" y="39" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="31" y="39" width="9" height="13" fill="#15293b"/><rect x="55" y="39" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="7" y="69" width="9" height="13" fill="#15293b"/><rect x="31" y="69" width="9" height="13" fill="#ffd166" opacity="1.00"/><rect x="55" y="69" width="9" height="13" fill="#15293b"/></pattern><radialGradient id="n_halo"><stop offset="0" stop-color="#f4f1de" stop-opacity="0.45"/><stop offset="1" stop-color="#f4f1de" stop-opacity="0"/></radialGradient><mask id="n_luna"><rect width="1600" height="900" fill="white"/><circle cx="1322" cy="128" r="34" fill="black"/></mask></defs><rect width="1600" height="900" fill="url(#n_cielo)"/><circle cx="1275" cy="130" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="953" cy="397" r="1" fill="#ffffff" opacity="0.4"/><circle cx="321" cy="57" r="1.2" fill="#ffffff" opacity="1"/><circle cx="504" cy="194" r="0.8" fill="#ffffff" opacity="0.6"/><circle cx="26" cy="374" r="1" fill="#ffffff" opacity="1"/><circle cx="572" cy="93" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="1560" cy="408" r="0.8" fill="#ffffff" opacity="0.6"/><circle cx="1265" cy="316" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="270" cy="0" r="0.8" fill="#ffffff" opacity="0.6"/><circle cx="1584" cy="110" r="1" fill="#ffffff" opacity="0.6"/><circle cx="592" cy="160" r="1" fill="#ffffff" opacity="0.6"/><circle cx="372" cy="353" r="1" fill="#ffffff" opacity="1"/><circle cx="611" cy="11" r="1.2" fill="#ffffff" opacity="1"/><circle cx="339" cy="74" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="679" cy="154" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="135" cy="158" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="984" cy="356" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="985" cy="241" r="1" fill="#ffffff" opacity="0.4"/><circle cx="524" cy="11" r="1.2" fill="#ffffff" opacity="1"/><circle cx="37" cy="281" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="770" cy="296" r="0.8" fill="#ffffff" opacity="1"/><circle cx="95" cy="362" r="1" fill="#ffffff" opacity="0.6"/><circle cx="243" cy="386" r="1" fill="#ffffff" opacity="1"/><circle cx="705" cy="262" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="1588" cy="236" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="605" cy="18" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="426" cy="174" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="696" cy="141" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="1404" cy="162" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="160" cy="320" r="1" fill="#ffffff" opacity="0.85"/><circle cx="990" cy="82" r="0.8" fill="#ffffff" opacity="0.4"/><circle cx="1230" cy="273" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="486" cy="379" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="933" cy="333" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="114" cy="326" r="0.8" fill="#ffffff" opacity="1"/><circle cx="684" cy="429" r="1" fill="#ffffff" opacity="0.6"/><circle cx="1498" cy="288" r="1" fill="#ffffff" opacity="1"/><circle cx="218" cy="86" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="305" cy="30" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="289" cy="232" r="1" fill="#ffffff" opacity="1"/><circle cx="999" cy="352" r="1.2" fill="#ffffff" opacity="1"/><circle cx="561" cy="149" r="1.6" fill="#ffffff" opacity="1"/><circle cx="300" cy="57" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="1284" cy="255" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="182" cy="251" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="129" cy="402" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="1555" cy="156" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="994" cy="135" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="1330" cy="91" r="0.8" fill="#ffffff" opacity="1"/><circle cx="1120" cy="396" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="1375" cy="140" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="1024" cy="331" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="560" cy="329" r="1.2" fill="#ffffff" opacity="1"/><circle cx="716" cy="88" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="684" cy="265" r="1" fill="#ffffff" opacity="0.6"/><circle cx="406" cy="428" r="1.2" fill="#ffffff" opacity="1"/><circle cx="579" cy="354" r="0.8" fill="#ffffff" opacity="1"/><circle cx="351" cy="315" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="1277" cy="283" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="400" cy="81" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="448" cy="388" r="1" fill="#ffffff" opacity="0.4"/><circle cx="965" cy="115" r="1" fill="#ffffff" opacity="0.4"/><circle cx="273" cy="56" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="988" cy="99" r="0.8" fill="#ffffff" opacity="1"/><circle cx="952" cy="179" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="1208" cy="104" r="1" fill="#ffffff" opacity="0.85"/><circle cx="1" cy="179" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="839" cy="58" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="1126" cy="314" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="604" cy="279" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="720" cy="419" r="1" fill="#ffffff" opacity="1"/><circle cx="838" cy="416" r="1.2" fill="#ffffff" opacity="1"/><circle cx="291" cy="80" r="1.6" fill="#ffffff" opacity="1"/><circle cx="407" cy="68" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="1355" cy="0" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="667" cy="289" r="1" fill="#ffffff" opacity="0.85"/><circle cx="1289" cy="288" r="1.6" fill="#ffffff" opacity="1"/><circle cx="884" cy="115" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="982" cy="362" r="1.6" fill="#ffffff" opacity="1"/><circle cx="325" cy="305" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="1016" cy="128" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="653" cy="157" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="293" cy="244" r="0.8" fill="#ffffff" opacity="0.4"/><circle cx="1351" cy="318" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="600" cy="20" r="1" fill="#ffffff" opacity="1"/><circle cx="27" cy="245" r="1.2" fill="#ffffff" opacity="0.6"/><circle cx="971" cy="400" r="0.8" fill="#ffffff" opacity="0.6"/><circle cx="1003" cy="137" r="1" fill="#ffffff" opacity="0.85"/><circle cx="600" cy="252" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="33" cy="389" r="1" fill="#ffffff" opacity="0.85"/><circle cx="578" cy="273" r="1.2" fill="#ffffff" opacity="0.85"/><circle cx="1497" cy="271" r="0.8" fill="#ffffff" opacity="1"/><circle cx="716" cy="184" r="1" fill="#ffffff" opacity="0.4"/><circle cx="5" cy="129" r="1.6" fill="#ffffff" opacity="0.4"/><circle cx="1407" cy="279" r="1" fill="#ffffff" opacity="0.4"/><circle cx="879" cy="398" r="1.6" fill="#ffffff" opacity="1"/><circle cx="789" cy="243" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="607" cy="238" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="6" cy="355" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="1327" cy="399" r="1.6" fill="#ffffff" opacity="0.85"/><circle cx="292" cy="84" r="1.6" fill="#ffffff" opacity="1"/><circle cx="677" cy="275" r="1" fill="#ffffff" opacity="1"/><circle cx="1199" cy="277" r="0.8" fill="#ffffff" opacity="0.4"/><circle cx="1500" cy="117" r="1.2" fill="#ffffff" opacity="0.4"/><circle cx="128" cy="339" r="0.8" fill="#ffffff" opacity="0.85"/><circle cx="1479" cy="219" r="0.8" fill="#ffffff" opacity="1"/><circle cx="1436" cy="249" r="0.8" fill="#ffffff" opacity="0.4"/><circle cx="250" cy="112" r="0.8" fill="#ffffff" opacity="0.6"/><circle cx="599" cy="361" r="1.6" fill="#ffffff" opacity="0.6"/><circle cx="374" cy="312" r="1" fill="#ffffff" opacity="1"/><circle cx="1300" cy="140" r="120" fill="url(#n_halo)"/><circle cx="1300" cy="140" r="38" fill="#f4f1de" mask="url(#n_luna)"/><g fill="#102a42"><rect x="-20" y="587" width="66" height="313"/><rect x="46" y="615" width="67" height="285"/><rect x="59" y="601" width="40" height="15"/><rect x="113" y="682" width="75" height="218"/><rect x="188" y="609" width="70" height="291"/><rect x="258" y="706" width="49" height="194"/><rect x="307" y="707" width="47" height="193"/><rect x="354" y="720" width="78" height="180"/><rect x="432" y="615" width="63" height="285"/><rect x="495" y="690" width="77" height="210"/><rect x="572" y="714" width="71" height="186"/><rect x="643" y="669" width="50" height="231"/><rect x="693" y="647" width="67" height="253"/><rect x="760" y="598" width="50" height="302"/><rect x="810" y="603" width="56" height="297"/><rect x="866" y="613" width="43" height="287"/><rect x="909" y="589" width="64" height="311"/><rect x="973" y="665" width="43" height="235"/><rect x="1016" y="599" width="52" height="301"/><rect x="1068" y="586" width="42" height="314"/><rect x="1110" y="703" width="63" height="197"/><rect x="1123" y="689" width="38" height="15"/><rect x="1173" y="713" width="62" height="187"/><rect x="1235" y="676" width="38" height="224"/><rect x="1273" y="610" width="41" height="290"/><rect x="1314" y="623" width="63" height="277"/><rect x="1377" y="680" width="78" height="220"/><rect x="1455" y="644" width="55" height="256"/><rect x="1510" y="727" width="59" height="173"/><rect x="1522" y="713" width="35" height="15"/><rect x="1569" y="696" width="45" height="204"/><rect x="1614" y="728" width="44" height="172"/></g><rect x="-15" y="595" width="56" height="301" fill="url(#n_v2)" opacity="0.55"/><rect x="51" y="623" width="57" height="273" fill="url(#n_v2)" opacity="0.55"/><rect x="118" y="690" width="65" height="206" fill="url(#n_v2)" opacity="0.55"/><rect x="193" y="617" width="60" height="279" fill="url(#n_v2)" opacity="0.55"/><rect x="263" y="714" width="39" height="182" fill="url(#n_v2)" opacity="0.55"/><rect x="312" y="715" width="37" height="181" fill="url(#n_v2)" opacity="0.55"/><rect x="359" y="728" width="68" height="168" fill="url(#n_v2)" opacity="0.55"/><rect x="437" y="623" width="53" height="273" fill="url(#n_v2)" opacity="0.55"/><rect x="500" y="698" width="67" height="198" fill="url(#n_v2)" opacity="0.55"/><rect x="577" y="722" width="61" height="174" fill="url(#n_v2)" opacity="0.55"/><rect x="648" y="677" width="40" height="219" fill="url(#n_v2)" opacity="0.55"/><rect x="698" y="655" width="57" height="241" fill="url(#n_v2)" opacity="0.55"/><rect x="765" y="606" width="40" height="290" fill="url(#n_v2)" opacity="0.55"/><rect x="815" y="611" width="46" height="285" fill="url(#n_v2)" opacity="0.55"/><rect x="871" y="621" width="33" height="275" fill="url(#n_v2)" opacity="0.55"/><rect x="914" y="597" width="54" height="299" fill="url(#n_v2)" opacity="0.55"/><rect x="978" y="673" width="33" height="223" fill="url(#n_v2)" opacity="0.55"/><rect x="1021" y="607" width="42" height="289" fill="url(#n_v2)" opacity="0.55"/><rect x="1073" y="594" width="32" height="302" fill="url(#n_v2)" opacity="0.55"/><rect x="1115" y="711" width="53" height="185" fill="url(#n_v2)" opacity="0.55"/><rect x="1178" y="721" width="52" height="175" fill="url(#n_v2)" opacity="0.55"/><rect x="1240" y="684" width="28" height="212" fill="url(#n_v2)" opacity="0.55"/><rect x="1278" y="618" width="31" height="278" fill="url(#n_v2)" opacity="0.55"/><rect x="1319" y="631" width="53" height="265" fill="url(#n_v2)" opacity="0.55"/><rect x="1382" y="688" width="68" height="208" fill="url(#n_v2)" opacity="0.55"/><rect x="1460" y="652" width="45" height="244" fill="url(#n_v2)" opacity="0.55"/><rect x="1515" y="735" width="49" height="161" fill="url(#n_v2)" opacity="0.55"/><rect x="1574" y="704" width="35" height="192" fill="url(#n_v2)" opacity="0.55"/><rect x="1619" y="736" width="34" height="160" fill="url(#n_v2)" opacity="0.55"/><g fill="#07131f"><rect x="290" y="640" width="80" height="260"/><polygon points="290,642 370,642 333,430 327,430"/><rect x="328.5" y="350" width="3" height="84"/><rect x="664" y="640" width="72" height="260"/><rect x="670" y="618" width="60" height="30"/><path d="M672 622 A28 38 0 0 1 728 622 Z"/><path d="M679 592 A21 32 0 0 1 721 592 Z"/><path d="M686 566 A14 26 0 0 1 714 566 Z"/><polygon points="697,540 703,540 701,488 699,488"/><rect x="1030.0" y="680" width="120" height="220"/><rect x="1045.0" y="600" width="90" height="80"/><rect x="1058.0" y="540" width="64" height="60"/><rect x="1070.0" y="500" width="40" height="40"/><rect x="1079.0" y="470" width="22" height="30"/><polygon points="1086,470 1094,470 1091.5,392 1088.5,392"/><rect x="1089" y="372" width="2" height="22"/></g><rect x="296" y="650" width="68" height="240" fill="url(#n_v1)" opacity="1"/><rect x="670" y="650" width="60" height="240" fill="url(#n_v1)" opacity="1"/><rect x="1040" y="690" width="100" height="200" fill="url(#n_v1)" opacity="1"/><g fill="#0a1b2c"><rect x="-20" y="666" width="103" height="234"/><rect x="1" y="652" width="62" height="15"/><rect x="95" y="676" width="64" height="224"/><rect x="159" y="757" width="98" height="143"/><rect x="385" y="639" width="103" height="261"/><rect x="406" y="625" width="62" height="15"/><rect x="506" y="737" width="53" height="163"/><rect x="788" y="772" width="76" height="128"/><rect x="871" y="628" width="89" height="272"/><rect x="889" y="614" width="53" height="15"/><rect x="1187" y="732" width="71" height="168"/><rect x="1201" y="718" width="43" height="15"/><rect x="1258" y="605" width="67" height="295"/><rect x="1340" y="649" width="92" height="251"/><rect x="1442" y="667" width="108" height="233"/><rect x="1550" y="778" width="78" height="122"/><rect x="1566" y="764" width="47" height="15"/><rect x="114" y="656" width="14" height="14"/><polygon points="113,656 129,656 121,649"/><rect x="115" y="670" width="2" height="6"/><rect x="125" y="670" width="2" height="6"/><rect x="188" y="737" width="14" height="14"/><polygon points="187,737 203,737 195,730"/><rect x="189" y="751" width="2" height="6"/><rect x="199" y="751" width="2" height="6"/><rect x="415" y="619" width="14" height="14"/><polygon points="414,619 430,619 422,612"/><rect x="416" y="633" width="2" height="6"/><rect x="426" y="633" width="2" height="6"/><rect x="810" y="752" width="14" height="14"/><polygon points="809,752 825,752 817,745"/><rect x="811" y="766" width="2" height="6"/><rect x="821" y="766" width="2" height="6"/><rect x="1573" y="758" width="14" height="14"/><polygon points="1572,758 1588,758 1580,751"/><rect x="1574" y="772" width="2" height="6"/><rect x="1584" y="772" width="2" height="6"/></g><rect x="-15" y="674" width="93" height="222" fill="url(#n_v1)" opacity="1"/><rect x="100" y="684" width="54" height="212" fill="url(#n_v1)" opacity="1"/><rect x="164" y="765" width="88" height="131" fill="url(#n_v1)" opacity="1"/><rect x="390" y="647" width="93" height="249" fill="url(#n_v1)" opacity="1"/><rect x="511" y="745" width="43" height="151" fill="url(#n_v1)" opacity="1"/><rect x="793" y="780" width="66" height="116" fill="url(#n_v1)" opacity="1"/><rect x="876" y="636" width="79" height="260" fill="url(#n_v1)" opacity="1"/><rect x="1192" y="740" width="61" height="156" fill="url(#n_v1)" opacity="1"/><rect x="1263" y="613" width="57" height="283" fill="url(#n_v1)" opacity="1"/><rect x="1345" y="657" width="82" height="239" fill="url(#n_v1)" opacity="1"/><rect x="1447" y="675" width="98" height="221" fill="url(#n_v1)" opacity="1"/><rect x="1555" y="786" width="68" height="110" fill="url(#n_v1)" opacity="1"/><circle cx="330" cy="350" r="3.2" fill="#ff4d4d"/><circle cx="330" cy="350" r="9" fill="#ff4d4d" opacity="0.18"/><circle cx="700" cy="488" r="3.2" fill="#ff4d4d"/><circle cx="700" cy="488" r="9" fill="#ff4d4d" opacity="0.18"/><circle cx="1090" cy="372" r="3.2" fill="#ff4d4d"/><circle cx="1090" cy="372" r="9" fill="#ff4d4d" opacity="0.18"/><polygon points="1058,540 1122,540 1110,470 1070,470" fill="#ffd166" opacity="0.22"/><rect x="0" y="894" width="1600" height="12" fill="#07131f"/></svg><div class="ciudad-foto foto-noche"></div></div>
+  </div>
+
+  <main class="card-container">
+    <button id="themeToggle" class="theme-toggle-btn" type="button">🌙 Modo Oscuro</button>
+
+    <div id="mensajeResultado" class="message hidden"></div>
+
+    <!-- 1. INICIO DE SESIÓN -->
+    <section id="loginSection">
+      <h2>Ingresá a tu cuenta</h2>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="username">Nombre de usuario</label>
+          <input type="text" id="username" placeholder="Tu nombre de usuario" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Contraseña</label>
+          <div class="password-wrapper">
+            <input type="password" id="password" placeholder="Tu contraseña" required>
+            <button type="button" class="toggle-password-btn" data-target="password" aria-label="Mostrar contraseña">👁️</button>
+          </div>
+        </div>
+
+        <button type="submit" id="btnLoginSubmit" class="btn-primary">Ingresar</button>
+      </form>
+
+      <div class="links-footer">
+        <a href="#" id="linkToRegister">Crear una cuenta</a>
+        <span class="separator">|</span>
+        <a href="#" id="linkToRecover">Restablecer contraseña</a>
+      </div>
+    </section>
+
+    <!-- 2. REGISTRO DE USUARIO -->
+    <section id="registerSection" class="hidden">
+      <h2>Crear cuenta</h2>
+      <form id="registerForm">
+        <div class="form-group">
+          <label for="regNombre">Nombre</label>
+          <input type="text" id="regNombre" placeholder="Tu nombre" required>
+        </div>
+        <div class="form-group">
+          <label for="regApellido">Apellido</label>
+          <input type="text" id="regApellido" placeholder="Tu apellido" required>
+        </div>
+        <div class="form-group">
+          <label for="regUser">Nombre de usuario</label>
+          <input type="text" id="regUser" placeholder="Elegí un nombre de usuario" required>
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Correo electrónico</label>
+          <input type="email" id="regEmail" placeholder="correo@ejemplo.com" required>
+        </div>
+        <div class="form-group">
+          <label for="regBirth">Fecha de nacimiento</label>
+          <input type="date" id="regBirth" required>
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Contraseña</label>
+          <div class="password-wrapper">
+            <input type="password" id="regPassword" placeholder="Creá tu contraseña" required>
+            <button type="button" class="toggle-password-btn" data-target="regPassword" aria-label="Mostrar contraseña">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="regPasswordConfirm">Repetir contraseña</label>
+          <input type="password" id="regPasswordConfirm" placeholder="Escribila de nuevo" required>
+        </div>
+
+        <ul id="regReqList" class="hidden req-list">
+          <li id="regReqLen">❌ Mínimo 8 caracteres</li>
+          <li id="regReqMay">❌ Al menos 1 Mayúscula</li>
+          <li id="regReqMin">❌ Al menos 1 Minúscula</li>
+          <li id="regReqNum">❌ Al menos 1 Número</li>
+          <li id="regReqEsp">❌ Al menos 1 Carácter especial (!@#$%)</li>
+        </ul>
+
+        <button type="submit" id="btnRegisterSubmit" class="btn-primary" disabled>Registrarme</button>
+      </form>
+      <div class="links-footer">
+        <a href="#" class="linkToLogin">Ya tengo cuenta, volver a ingresar</a>
+      </div>
+    </section>
+
+    <!-- 3. RECUPERAR CONTRASEÑA -->
+    <section id="recoverSection" class="hidden">
+      <h2>Restablecer contraseña</h2>
+      <form id="recoverForm">
+        <div class="form-group">
+          <label for="recUser">Nombre de usuario</label>
+          <input type="text" id="recUser" placeholder="Tu nombre de usuario" required>
+        </div>
+        <div class="form-group">
+          <label for="recEmail">Correo electrónico</label>
+          <input type="email" id="recEmail" placeholder="correo@ejemplo.com" required>
+        </div>
+        <div class="form-group">
+          <label for="recPassword">Nueva contraseña</label>
+          <div class="password-wrapper">
+            <input type="password" id="recPassword" placeholder="Elegí una nueva contraseña" required>
+            <button type="button" class="toggle-password-btn" data-target="recPassword" aria-label="Mostrar contraseña">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="recPasswordConfirm">Repetir nueva contraseña</label>
+          <input type="password" id="recPasswordConfirm" placeholder="Escribila de nuevo" required>
+        </div>
+
+        <ul id="recReqList" class="hidden req-list">
+          <li id="recReqLen">❌ Mínimo 8 caracteres</li>
+          <li id="recReqMay">❌ Al menos 1 Mayúscula</li>
+          <li id="recReqMin">❌ Al menos 1 Minúscula</li>
+          <li id="recReqNum">❌ Al menos 1 Número</li>
+          <li id="recReqEsp">❌ Al menos 1 Carácter especial (!@#$%)</li>
+        </ul>
+
+        <button type="submit" id="btnRecoverSubmit" class="btn-primary" disabled>Guardar contraseña</button>
+      </form>
+      <div class="links-footer">
+        <a href="#" class="linkToLogin">Volver a ingresar</a>
+      </div>
+    </section>
+
+    <!-- 4. PANEL DE GASTOS -->
+    <section id="dashboardSection" class="hidden">
+      <div class="dashboard-header">
+        <span id="welcomeUser">Hola, Usuario</span>
+        <button id="btnLogout" class="btn-secondary">Cerrar Sesión</button>
+      </div>
+
+      <!-- Resumen -->
+      <div class="total-card">
+        <h3>Balance</h3>
+        <div id="totalGastado" class="total-amount">$0.00</div>
+      </div>
+
+      <!-- Gráficos de Chart.js -->
+      <div class="total-card" style="padding: 15px;">
+        <h3>Egresos por categoría</h3>
+        <canvas id="graficoGastos"></canvas>
+      </div>
+
+      <div class="total-card" style="padding: 15px;">
+        <h3>Ingresos y egresos</h3>
+        <canvas id="graficoBalance"></canvas>
+      </div>
+
+      <!-- Respaldo SQLite en OPFS y exportación de reportes -->
+      <div class="panel-respaldo">
+        <h3>Copias de seguridad y reportes</h3>
+        <div class="panel-respaldo-botones">
+          <button id="btnExportarSQLite" type="button" class="btn-secondary">Exportar Base (.sqlite)</button>
+          <label for="inputImportarSQLite" class="btn-importar">Importar Base</label>
+          <input type="file" id="inputImportarSQLite" accept=".sqlite,.db" style="display: none;" />
+          <button id="btnExportarCSV" type="button" class="btn-secondary">Descargar CSV</button>
+          <button id="btnReporteImprimible" type="button" class="btn-secondary">Resumen PDF</button>
+        </div>
+        <h3 style="margin-top: 14px;">Respaldo en la nube</h3>
+        <div class="panel-respaldo-botones">
+          <button id="btnSubirNube" type="button" class="btn-secondary">Subir a la nube</button>
+          <button id="btnBajarNube" type="button" class="btn-secondary">Restaurar desde la nube</button>
+        </div>
+        <p id="estadoNube" class="estado-nube" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- Formulario de carga/edición de gasto -->
+      <form id="gastoForm">
+        <input type="hidden" id="gastoId">
+        <div class="form-group">
+          <label for="gastoTipo">Tipo de movimiento</label>
+          <select id="gastoTipo" required>
+            <option value="egreso">Egreso (gasto)</option>
+            <option value="ingreso">Ingreso</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="gastoMonto">Importe ($)</label>
+          <input type="number" step="0.01" min="0.01" id="gastoMonto" placeholder="0.00" required>
+        </div>
+        <div class="form-group">
+          <label for="gastoFecha">Fecha del gasto</label>
+          <input type="date" id="gastoFecha" required>
+        </div>
+        <div class="form-group">
+          <label for="gastoCategoria">Categoría</label>
+          <select id="gastoCategoria" required>
+            <option value="">Seleccione una categoría</option>
+            <option value="Comida">Comida</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Servicios">Servicios</option>
+            <option value="Entretenimiento">Entretenimiento</option>
+            <option value="Otros">Otros</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="gastoDescripcion">Detalle</label>
+          <input type="text" id="gastoDescripcion" placeholder="¿En qué gastaste?" required>
+        </div>
+        <div class="form-group">
+          <label for="comprobante">Foto del comprobante (opcional)</label>
+          <input type="file" id="comprobante" accept="image/*">
+        </div>
+        <div class="form-group">
+          <label for="gastoMetodoPago">Forma de pago</label>
+          <select id="gastoMetodoPago" required>
+            <option value="">Seleccione un método</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+            <option value="Tarjeta de Débito">Tarjeta de Débito</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Otros">Otros</option>
+          </select>
+        </div>
+        <button type="submit" id="btnGastoSubmit" class="btn-primary">Añadir Gasto</button>
+        <button type="button" id="btnCancelEdit" class="btn-secondary hidden">Cancelar Edición</button>
+      </form>
+
+      <!-- Historial dinámico -->
+      <div style="margin-top: 16px;">
+        <h3>Movimientos registrados</h3>
+        <div id="listaGastos" style="margin-top: 8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="login.js"></script>
+  <script src="Dashboard.js" defer></script>
+</body>
+</html>

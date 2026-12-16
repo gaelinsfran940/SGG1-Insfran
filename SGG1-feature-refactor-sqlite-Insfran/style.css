@@ -1,0 +1,269 @@
+
+/* ============================================================
+   VARIABLES DE DISEÑO
+   ============================================================ */
+
+:root {
+  --fondo: #0b2527;
+  --superficie: #123639;
+  --campo: #1b4549;
+  --borde: #2f6469;
+  --texto: #eef5f3;
+  --texto-suave: #b4cfcb;
+  --texto-tenue: #86a9a5;
+  --acento: #f0b43c;
+  --acento-hover: #ffc75a;
+  --acento-texto: #1a2a2b;
+  --enlace: #7fd6c8;
+  --ok: #7be0a6;
+  --error: #ff9f94;
+
+  --fuente-titulo: Georgia, "Times New Roman", serif;
+  --fuente-texto: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+/* RESET BÁSICO Y FUENTES */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: var(--fuente-texto);
+}
+
+/* ============================================================
+   FONDO NUEVA YORK
+   ============================================================ */
+
+body {
+  background-color: var(--fondo);
+
+  /* Nueva York de día */
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.30)),
+    url("./img/dia.png");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+
+  color: var(--texto);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+/* Nueva York de noche: modo oscuro */
+
+body.dark-mode {
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)),
+    url("./img/noche.png");
+}
+
+/* ============================================================
+   CONTENEDOR TIPO TARJETA
+   ============================================================ */
+
+.card-container {
+  background-color: var(--superficie);
+  width: 100%;
+  max-width: 440px;
+  padding: 36px 30px;
+  border-radius: 6px;
+  border-top: 4px solid var(--acento);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* BOTÓN DE CAMBIO DE TEMA */
+
+.theme-toggle-btn {
+  background-color: transparent;
+  color: var(--acento);
+  border: 1.5px solid var(--acento);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  text-align: center;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.theme-toggle-btn:hover {
+  background-color: var(--acento);
+  color: var(--acento-texto);
+}
+
+/* TÍTULO PRINCIPAL */
+
+.card-container h2 {
+  text-align: left;
+  font-family: var(--fuente-titulo);
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--texto);
+}
+
+/* FORMULARIO Y CAMPOS */
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.form-group label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+.form-group input {
+  width: 100%;
+  background-color: var(--campo);
+  border: 1px solid var(--borde);
+  color: var(--texto);
+  padding: 11px 14px;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus {
+  border-color: var(--acento);
+  box-shadow: 0 0 0 3px rgba(240, 180, 60, 0.25);
+}
+
+/* CONTRASEÑA CON OJO */
+
+.password-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-wrapper input {
+  padding-right: 42px;
+}
+
+.toggle-password-btn {
+  position: absolute;
+  right: 10px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1.1rem;
+  opacity: 0.65;
+}
+
+.toggle-password-btn:hover {
+  opacity: 1;
+}
+
+/* BOTÓN PRINCIPAL */
+
+.btn-primary {
+  background-color: var(--acento);
+  color: var(--acento-texto);
+  border: none;
+  padding: 13px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background-color 0.2s;
+}
+
+.btn-primary:hover {
+  background-color: var(--acento-hover);
+}
+
+.btn-primary:focus-visible,
+.theme-toggle-btn:focus-visible,
+.toggle-password-btn:focus-visible {
+  outline: 3px solid var(--enlace);
+  outline-offset: 2px;
+}
+
+/* ENLACES INFERIORES */
+
+.links-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: var(--texto-tenue);
+  margin-top: 4px;
+}
+
+.links-footer a {
+  color: var(--enlace);
+  text-decoration: none;
+}
+
+.links-footer a:hover {
+  text-decoration: underline;
+}
+
+.separator {
+  color: var(--borde);
+}
+
+/* MENSAJES Y LISTA DE REQUISITOS */
+
+.hidden {
+  display: none !important;
+}
+
+.message {
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.message.error {
+  background-color: rgba(255, 159, 148, 0.14);
+  color: var(--error);
+  border: 1px solid var(--error);
+}
+
+.message.success {
+  background-color: rgba(123, 224, 166, 0.14);
+  color: var(--ok);
+  border: 1px solid var(--ok);
+}
+
+.req-list {
+  list-style: none;
+  font-size: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.req-valid {
+  color: var(--ok);
+}
+
+.req-invalid {
+  color: var(--error);
+}
