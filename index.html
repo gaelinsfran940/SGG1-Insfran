@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cuentas Claras - Control de gastos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%92%B0%3C/text%3E%3C/svg%3E">
 
   <!-- Dependencias de SQL.js y Chart.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
@@ -419,7 +420,7 @@
     body.dark-mode .ciudad-dia { opacity: 0; }
     body.dark-mode .ciudad-noche { opacity: 1; }
 
-    /* Fotos reales (carpeta img/). Si el archivo no existe, se ve el dibujo SVG de abajo. */
+    /* Fotos reales (carpeta img/: ny-dia.png y ny-noche.png). Si no existen, se ve el dibujo SVG de abajo. */
     .ciudad-foto {
       position: absolute;
       inset: 0;
@@ -428,8 +429,8 @@
       background-repeat: no-repeat;
     }
 
-    .foto-dia { background-image: url("img/nyc-dia.jpg"); }
-    .foto-noche { background-image: url("img/nyc-noche.jpg"); }
+    .foto-dia { background-image: url("img/ny-dia.png"); }
+    .foto-noche { background-image: url("img/ny-noche.png"); }
 
     @media (prefers-reduced-motion: reduce) {
       .ciudad-dia, .ciudad-noche { transition: none; }

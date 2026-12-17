@@ -341,7 +341,7 @@ document.addEventListener("DOMContentLoaded", () => {
       window.cargarGastos();
     } catch (error) {
       console.error("No se pudo guardar el movimiento:", error);
-      alert("No se pudo guardar el movimiento.");
+      alert(`No se pudo guardar el movimiento.\n\nDetalle técnico: ${error.message}`);
     }
   });
 

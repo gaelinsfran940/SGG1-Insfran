@@ -44,6 +44,7 @@ window.obtenerBalance = function() {
 };
 
 let db = null;
+let SQLEngine = null; // motor sql.js, necesario para reemplazar la base al restaurar una copia
 const DB_FILE_NAME = "sgg_database.sqlite";
 
 async function initDatabase() {
@@ -51,6 +52,7 @@ async function initDatabase() {
     const SQL = await initSqlJs({
       locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${file}`
     });
+    SQLEngine = SQL;
 
     let savedData = null;
     try {
@@ -107,6 +109,7 @@ function crearTablas() {
       categoria TEXT NOT NULL,
       descripcion TEXT NOT NULL,
       tipo_movimiento TEXT NOT NULL DEFAULT 'egreso' CHECK (tipo_movimiento IN ('ingreso', 'egreso')),
+      metodo_pago TEXT,
       url_comprobante TEXT,
       activo INTEGER DEFAULT 1,
       FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
@@ -125,22 +128,38 @@ function columnasDe(tabla) {
 function migrarEsquema() {
   if (!db) return;
 
+  let huboCambios = false;
   let columnas = columnasDe("gastos");
 
+  // Nombres de versiones anteriores
   if (columnas.includes("estado_activo") && !columnas.includes("activo")) {
     db.run("ALTER TABLE gastos RENAME COLUMN estado_activo TO activo");
+    huboCambios = true;
   }
   if (columnas.includes("comprobante") && !columnas.includes("url_comprobante")) {
     db.run("ALTER TABLE gastos RENAME COLUMN comprobante TO url_comprobante");
+    huboCambios = true;
   }
 
+  // Columnas que la aplicación necesita y que una base antigua puede no tener
+  const requeridas = [
+    ["id_usuario", "INTEGER"],
+    ["tipo_movimiento", "TEXT NOT NULL DEFAULT 'egreso' CHECK (tipo_movimiento IN ('ingreso', 'egreso'))"],
+    ["metodo_pago", "TEXT"],
+    ["url_comprobante", "TEXT"],
+    ["activo", "INTEGER DEFAULT 1"]
+  ];
   columnas = columnasDe("gastos");
-  if (!columnas.includes("tipo_movimiento")) {
-    db.run(`ALTER TABLE gastos ADD COLUMN tipo_movimiento TEXT NOT NULL DEFAULT 'egreso' CHECK (tipo_movimiento IN ('ingreso', 'egreso'))`);
-  }
+  requeridas.forEach(([nombre, definicion]) => {
+    if (!columnas.includes(nombre)) {
+      db.run(`ALTER TABLE gastos ADD COLUMN ${nombre} ${definicion}`);
+      huboCambios = true;
+    }
+  });
 
-  if (typeof window.guardarBaseDatos === "function") {
-    window.guardarBaseDatos();
+  // Un cambio de estructura no es un cambio de datos: no hace falta volver a subir a la nube
+  if (huboCambios && typeof window.guardarBaseDatos === "function") {
+    window.guardarBaseDatos({ sinSincronizar: true });
   }
 }
 
@@ -187,7 +206,25 @@ window.obtenerBalance = function() {
   return totales.ingreso - totales.egreso;
 };
 
-window.guardarBaseDatos = async function() {
+// Cantidad de movimientos activos del usuario actual (para saber si el dispositivo es "nuevo")
+window.contarMovimientosUsuario = function() {
+  if (!db || !window.idUsuarioActivo) return 0;
+  const res = db.exec("SELECT COUNT(*) FROM gastos WHERE id_usuario = ?", [window.idUsuarioActivo]);
+  return res.length ? res[0].values[0][0] : 0;
+};
+
+// Instala una base descargada (por ejemplo, la copia de la nube) en memoria y en OPFS
+window.reemplazarBaseDatos = async function(bytes) {
+  db = new SQLEngine.Database(bytes);
+  window.db = db;
+  migrarEsquema();
+  await window.guardarBaseDatos({ sinSincronizar: true });
+  window.dispatchEvent(new Event("dbReady"));
+};
+
+// Guarda el binario .sqlite en OPFS y, salvo que se indique lo contrario,
+// avisa que hay cambios pendientes de subir a la nube.
+window.guardarBaseDatos = async function(opciones = {}) {
   if (!db) return;
   try {
     const data = db.export();
@@ -198,6 +235,11 @@ window.guardarBaseDatos = async function() {
     await writable.close();
   } catch (err) {
     console.error("Error al guardar en OPFS:", err);
+  }
+
+  if (!opciones.sinSincronizar) {
+    localStorage.setItem("nube_pendiente", "1");
+    if (typeof window.programarSubidaNube === "function") window.programarSubidaNube();
   }
 };
 
