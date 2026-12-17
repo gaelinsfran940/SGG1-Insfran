@@ -12,8 +12,8 @@
 //  3. Storage > New bucket: nombre "respaldos", PRIVADO.
 //  4. SQL Editor: ejecutar las políticas de seguridad del bloque de más abajo.
 
-const SUPABASE_URL = https//gnotmwtecketgsmxsilw.supabase.com;
-const SUPABASE_CLAVE_PUBLICA = sb_publishable_MbTkBWO9dnUIK8XIujabpQ_fveh8HY9;
+const SUPABASE_URL = "https//gnotmwtecketgsmxsilw.supabase.com";
+const SUPABASE_CLAVE_PUBLICA = "sb_publishable_MbTkBWO9dnUIK8XIujabpQ_fveh8HY9";
 const SUPABASE_BUCKET = "respaldos";
 const NOMBRE_ARCHIVO_NUBE = "sgg_database.sqlite";
 
